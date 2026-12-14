@@ -1,6 +1,5 @@
 import json, re, sys
 
-D = json.load(open('/home/claude/appdata.json'))
 
 # ---------- Gold standard (locked 2026-11-02) ----------
 STD = {

@@ -87,9 +87,37 @@ for x in IND:
     for k in x['swaps']:
         assert k in ORDER, k
 
-out = dict(types=types, cases=D['cases'], brain=D['brain'], lenses=D['lenses'], math=D['math'], coach=D['coach'], industries=IND)
+# ---------- v6: tap-game banks and short brainstorm prompts ----------
+BANK = json.load(open(os.path.join(ROOT,'src/bank_v6.json')))
+stdids = [t['id'] for t in types if t.get('std')]
+for h in BANK['hyp']:
+    assert h['type'] in stdids, h['id']
+    assert len(h['opts']) == 4 and sum(1 for o in h['opts'] if o.get('ok')) == 1, h['id']
+    assert all(o.get('ok') or o.get('why') for o in h['opts']), h['id']
+for o in BANK['overlap']:
+    t = next(t for t in types if t['id'] == o['type'])
+    names = [re.sub(r'\s*\(.*?\)\s*', '', x['name']).strip() for x in t['buckets']]
+    assert o['name'] not in names, o
+for tid in stdids:
+    assert any(o['type'] == tid for o in BANK['overlap']), tid
+for e in BANK['exhibit']:
+    assert all(len(r) == len(e['cols']) for r in e['rows']), e['id']
+    assert sum(1 for o in e['opts'] if o.get('ok')) == 1, e['id']
+    assert re.fullmatch(r'[0-9+\-*/(). ]+', e['calc']['expr']), e['id']
+    float(eval(e['calc']['expr']))
+for r in BANK['rec']:
+    assert len(r['tiles']) == 4, r['id']
+brain = []
+for x in D['brain']:
+    x = dict(x)
+    sents = re.split(r'(?<=[.?!])\s+', x['prompt'].strip())
+    x['ctx'] = sents[0] if len(sents) > 1 else ''
+    x['ask'] = sents[-1]
+    brain.append(x)
+
+out = dict(types=types, cases=D['cases'], brain=brain, lenses=D['lenses'], math=D['math'], coach=D['coach'], industries=IND, bank=BANK)
 payload = json.dumps(out, ensure_ascii=False, separators=(',', ':')).replace('</script', '<\\/script')
-html = open(os.path.join(ROOT,'src/head.html')).read().replace('/*DATA*/', payload) + open(os.path.join(ROOT,'src/core.js')).read() + open(os.path.join(ROOT,'src/modes.js')).read()
+html = open(os.path.join(ROOT,'src/head.html')).read().replace('/*DATA*/', payload) + ''.join(open(os.path.join(ROOT,'src',f)).read() for f in ['core.js','games.js','live.js','views.js'])
 open(os.path.join(ROOT,'index.html'), 'w').write(html)
 art = html.replace("if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});", '')
 open(os.path.join(ROOT,'artifact_index.html'), 'w').write(art)
